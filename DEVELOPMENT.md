@@ -582,3 +582,24 @@ RUST_LOG=debug cargo run -- 2>&1 | grep -i ssh
 ---
 
 **Happy coding!** This is a well-structured, maintainable project. Follow these guidelines to keep it that way.
+
+## VM-based end-to-end tests
+
+`tests/vm/run.sh` boots one backup server and two client VMs (QEMU/KVM, no
+root needed on the host; Ubuntu 24.04 cloud image with ZFS) on a private L2
+segment, runs the real binary on the server against real ZFS pools, and
+checks the received datasets/snapshots/contents.
+
+```text
+tests/vm/run.sh          # image + up + test + down
+tests/vm/run.sh up       # keep VMs running while iterating
+tests/vm/run.sh test     # rebuild binary, re-provision pools, run scenario
+tests/vm/run.sh ssh server
+tests/vm/run.sh down
+```
+
+Needs `qemu-system-x86_64`, `qemu-img`, `xorriso`, `/dev/kvm` and internet
+on first run (the base image is cached in `~/.cache/st-vm-tests`, override
+with `ST_VM_DIR`). Scenario: manual seed of `tank@s1` -> no-op run ->
+new data + `@s2` on clients -> incremental run -> no-op run
+(`tests/vm/guest-scenario.sh`).
