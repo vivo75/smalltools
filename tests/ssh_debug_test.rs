@@ -30,8 +30,8 @@
 //!     cargo test --test ssh_debug_test ssh_stream_zfs_send -- --ignored --nocapture
 //! ```
 
-use std::time::Instant;
 use st_zfs_send_recv::ssh::SshSession;
+use std::time::Instant;
 
 fn test_host() -> String {
     std::env::var("ST_TEST_SSH_HOST").expect(
@@ -75,8 +75,14 @@ async fn ssh_connect_and_list() {
 
     let t2 = Instant::now();
     let mut args = vec![
-        "list", "-Hpr", "-t", "filesystem,volume", "-o",
-        "guid,createtxg,creation,type,used,name", "-s", "name",
+        "list",
+        "-Hpr",
+        "-t",
+        "filesystem,volume",
+        "-o",
+        "guid,createtxg,creation,type,used,name",
+        "-s",
+        "name",
     ];
     if !pool.is_empty() {
         args.push(&pool);
@@ -108,9 +114,8 @@ async fn ssh_stream_zfs_send() {
     use tokio::io::AsyncReadExt;
 
     let host = test_host();
-    let snapshot = std::env::var("ST_TEST_SSH_SNAPSHOT").expect(
-        "set ST_TEST_SSH_SNAPSHOT=pool/fs@snap to run this test",
-    );
+    let snapshot = std::env::var("ST_TEST_SSH_SNAPSHOT")
+        .expect("set ST_TEST_SSH_SNAPSHOT=pool/fs@snap to run this test");
 
     eprintln!("== ssh_stream_zfs_send == connecting to {host}");
     let ssh = SshSession::new(&host).await.expect("SSH connection failed");

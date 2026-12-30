@@ -104,8 +104,13 @@ async fn discover_and_backup(
     backup::discover_snapshots_local(db_path, &pool_config.local_pool)?;
 
     // Perform incremental backup
-    backup::backup_pool(ssh, db_path, &pool_config.remote_pool, &pool_config.local_pool)
-        .await?;
+    backup::backup_pool(
+        ssh,
+        db_path,
+        &pool_config.remote_pool,
+        &pool_config.local_pool,
+    )
+    .await?;
 
     Ok(())
 }

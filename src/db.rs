@@ -1,5 +1,5 @@
 use anyhow::{Context, Result};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use std::path::{Path, PathBuf};
 use tracing::debug;
 
@@ -72,7 +72,7 @@ pub struct Snapshot {
 
 pub fn create_temp_db(pool: &str) -> Result<PathBuf> {
     let safe_pool = pool.replace("/", "--");
-    
+
     // Create unique temp file
     let temp_file = tempfile::Builder::new()
         .prefix(&safe_pool)
@@ -84,8 +84,7 @@ pub fn create_temp_db(pool: &str) -> Result<PathBuf> {
 }
 
 pub fn initialize_db(db_path: &Path) -> Result<()> {
-    let conn = Connection::open(db_path)
-        .context("Failed to open database")?;
+    let conn = Connection::open(db_path).context("Failed to open database")?;
 
     for statement in SCHEMA.split(';') {
         let trimmed = statement.trim();
@@ -103,26 +102,25 @@ pub fn get_connection(db_path: &Path) -> Result<Connection> {
     Connection::open(db_path).context("Failed to open database")
 }
 
-pub fn insert_filesystem(
-    conn: &Connection,
-    fs: &Filesystem,
-) -> Result<()> {
+pub fn insert_filesystem(conn: &Connection, fs: &Filesystem) -> Result<()> {
     conn.execute(
         "INSERT INTO fs_src (pool, guid, createtxg, creation, type, used, name) 
          VALUES (?, ?, ?, ?, ?, ?, ?)",
         params![
-            &fs.pool, &fs.guid, &fs.createtxg, &fs.creation, &fs.fs_type, &fs.used, &fs.name
+            &fs.pool,
+            &fs.guid,
+            &fs.createtxg,
+            &fs.creation,
+            &fs.fs_type,
+            &fs.used,
+            &fs.name
         ],
     )
     .context("Failed to insert filesystem")?;
     Ok(())
 }
 
-pub fn insert_snapshot(
-    conn: &Connection,
-    table: &str,
-    snap: &Snapshot,
-) -> Result<()> {
+pub fn insert_snapshot(conn: &Connection, table: &str, snap: &Snapshot) -> Result<()> {
     let query = format!(
         "INSERT INTO {} (parent_guid, guid, createtxg, creation, type, used, name, snapshot) 
          VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
@@ -147,11 +145,7 @@ pub fn insert_snapshot(
     Ok(())
 }
 
-pub fn get_common_snapshot(
-    conn: &Connection,
-    pool: &str,
-    fs_name: &str,
-) -> Result<Option<String>> {
+pub fn get_common_snapshot(conn: &Connection, pool: &str, fs_name: &str) -> Result<Option<String>> {
     let query = r#"
     SELECT '@' || s1.snapshot
     FROM fs_src AS f
@@ -163,9 +157,7 @@ pub fn get_common_snapshot(
     "#;
 
     let result = conn
-        .query_row(query, params![pool, fs_name], |row| {
-            row.get::<_, String>(0)
-        })
+        .query_row(query, params![pool, fs_name], |row| row.get::<_, String>(0))
         .optional()
         .context("Failed to query common snapshot")?;
 
@@ -187,9 +179,7 @@ pub fn get_remote_newest_snapshot(
     "#;
 
     let result = conn
-        .query_row(query, params![pool, fs_name], |row| {
-            row.get::<_, String>(0)
-        })
+        .query_row(query, params![pool, fs_name], |row| row.get::<_, String>(0))
         .optional()
         .context("Failed to query newest remote snapshot")?;
 
@@ -215,19 +205,13 @@ pub fn get_fs_property(
     Ok(result)
 }
 
-pub fn get_filesystems(
-    conn: &Connection,
-    table: &str,
-    pool: &str,
-) -> Result<Vec<String>> {
+pub fn get_filesystems(conn: &Connection, table: &str, pool: &str) -> Result<Vec<String>> {
     let query = format!(
         "SELECT name FROM {} WHERE pool = ? AND name != ? ORDER BY name",
         table
     );
 
-    let mut stmt = conn
-        .prepare(&query)
-        .context("Failed to prepare query")?;
+    let mut stmt = conn.prepare(&query).context("Failed to prepare query")?;
 
     let fs_iter = stmt
         .query_map(params![pool, pool], |row| row.get::<_, String>(0))

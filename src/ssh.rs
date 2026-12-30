@@ -36,19 +36,17 @@ impl SshSession {
 
         if output.status.success() {
             // Not root, try sudo
-            let sudo_output = self
-                .session
-                .command("sudo")
-                .arg("test")
-                .output()
-                .await;
+            let sudo_output = self.session.command("sudo").arg("test").output().await;
 
             if sudo_output.is_ok() && sudo_output?.status.success() {
                 self.use_sudo = true;
                 debug!("Using sudo for privileged commands on {}", self.host);
                 Ok(true)
             } else {
-                warn!("User is not root and sudo is not available on {}", self.host);
+                warn!(
+                    "User is not root and sudo is not available on {}",
+                    self.host
+                );
                 Ok(false)
             }
         } else {
@@ -58,10 +56,7 @@ impl SshSession {
         }
     }
 
-    pub async fn execute_zfs_list(
-        &self,
-        args: &[&str],
-    ) -> Result<String> {
+    pub async fn execute_zfs_list(&self, args: &[&str]) -> Result<String> {
         let mut cmd = self.session.command("zfs");
 
         for arg in args {

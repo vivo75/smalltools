@@ -5,17 +5,20 @@ use std::process::Stdio;
 use tokio::process::Command;
 use tracing::{debug, error, info, warn};
 
-pub async fn discover_remote_fs(
-    ssh: &SshSession,
-    db_path: &Path,
-    pool: &str,
-) -> Result<()> {
+pub async fn discover_remote_fs(ssh: &SshSession, db_path: &Path, pool: &str) -> Result<()> {
     info!("Discovering remote filesystems in pool: {}", pool);
 
     let output = ssh
         .execute_zfs_list(&[
-            "list", "-Hpr", "-t", "filesystem,volume", "-o",
-            "guid,createtxg,creation,type,used,name", "-s", "name", pool,
+            "list",
+            "-Hpr",
+            "-t",
+            "filesystem,volume",
+            "-o",
+            "guid,createtxg,creation,type,used,name",
+            "-s",
+            "name",
+            pool,
         ])
         .await?;
 
@@ -48,8 +51,15 @@ pub fn discover_local_fs(db_path: &Path, pool: &str) -> Result<()> {
 
     let output = std::process::Command::new("zfs")
         .args(&[
-            "list", "-Hpr", "-t", "filesystem,volume", "-o",
-            "guid,createtxg,creation,type,used,name", "-s", "name", pool,
+            "list",
+            "-Hpr",
+            "-t",
+            "filesystem,volume",
+            "-o",
+            "guid,createtxg,creation,type,used,name",
+            "-s",
+            "name",
+            pool,
         ])
         .output()
         .context("Failed to execute zfs list")?;
@@ -71,13 +81,7 @@ pub fn discover_local_fs(db_path: &Path, pool: &str) -> Result<()> {
             conn.execute(
                 query,
                 rusqlite::params![
-                    pool,
-                    parts[0],
-                    parts[1],
-                    parts[2],
-                    parts[3],
-                    parts[4],
-                    parts[5]
+                    pool, parts[0], parts[1], parts[2], parts[3], parts[4], parts[5]
                 ],
             )
             .context("Failed to insert filesystem")?;
@@ -116,8 +120,17 @@ pub fn discover_snapshots_local(db_path: &Path, pool: &str) -> Result<()> {
     for fs_name in filesystems {
         let output = std::process::Command::new("zfs")
             .args(&[
-                "list", "-Hpr", "-d", "1", "-t", "snapshot", "-S", "creation", "-o",
-                "guid,createtxg,creation,type,used,name", &fs_name,
+                "list",
+                "-Hpr",
+                "-d",
+                "1",
+                "-t",
+                "snapshot",
+                "-S",
+                "creation",
+                "-o",
+                "guid,createtxg,creation,type,used,name",
+                &fs_name,
             ])
             .output()
             .context("Failed to execute zfs list for snapshots")?;
@@ -170,8 +183,17 @@ async fn discover_fs_snapshots(
 ) -> Result<()> {
     let output = ssh
         .execute_zfs_list(&[
-            "list", "-Hpr", "-d", "1", "-t", "snapshot", "-S", "creation", "-o",
-            "guid,createtxg,creation,type,used,name", fs_name,
+            "list",
+            "-Hpr",
+            "-d",
+            "1",
+            "-t",
+            "snapshot",
+            "-S",
+            "creation",
+            "-o",
+            "guid,createtxg,creation,type,used,name",
+            fs_name,
         ])
         .await?;
 
@@ -244,7 +266,7 @@ async fn backup_filesystem(
 ) -> Result<()> {
     // Extract pool name from filesystem name
     let pool = remote_fs.split('/').next().unwrap_or("");
-    
+
     let common_snap = db::get_common_snapshot(conn, pool, remote_fs)?;
     let remote_snap = db::get_remote_newest_snapshot(conn, pool, remote_fs)?;
 
@@ -377,7 +399,10 @@ async fn perform_incremental_backup(
     }
 
     let bytes_streamed = copy_result.context("Failed to stream zfs send data into zfs recv")?;
-    debug!("Streamed {} bytes from zfs send to zfs recv", bytes_streamed);
+    debug!(
+        "Streamed {} bytes from zfs send to zfs recv",
+        bytes_streamed
+    );
 
     Ok(())
 }

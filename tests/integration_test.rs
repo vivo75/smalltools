@@ -10,12 +10,10 @@ fn test_pool_config_creation() {
         compress: "lz4".to_string(),
         compress_flags: String::new(),
         uncompress_flags: "-dcfm".to_string(),
-        keep_snapshots: vec![
-            KeepPolicy {
-                count: 7,
-                label: "daily".to_string(),
-            },
-        ],
+        keep_snapshots: vec![KeepPolicy {
+            count: 7,
+            label: "daily".to_string(),
+        }],
         skip_filesystems: vec!["docker".to_string()],
     };
 

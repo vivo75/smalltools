@@ -71,7 +71,7 @@ pub fn load_pool_configs(config_dir: &Path) -> Result<Vec<PoolConfig>> {
 
         debug!("Loading config from: {:?}", path);
         let mut config = load_pool_config(&path)?;
-        
+
         // Use filename (without extension) as pool name
         if let Some(filename) = path.file_stem() {
             config.name = filename.to_string_lossy().to_string();
