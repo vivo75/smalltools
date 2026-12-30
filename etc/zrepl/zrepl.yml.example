@@ -1,0 +1,105 @@
+# /etc/zrepl/zrepl.yml  --  su BACKUP (backup.example.com)
+#
+# Backup in pull di tutti i filesystem ZFS di SOURCE (ssh root@192.0.2.10)
+# verso tank/SOURCE su BACKUP, tramite WireGuard (BACKUP raggiunge SOURCE su 198.51.100.1).
+#
+# Risultato atteso su BACKUP:
+#   tank/SOURCE/source, tank/SOURCE/source/home, tank/SOURCE/source/opt, tank/SOURCE/source/srv
+# I filesystem ricevuti NON vengono montati su BACKUP (canmount=off, mountpoint ereditato).
+#
+# ------------------------------------------------------------------------------
+# PASSI CHE MANCANO (da eseguire a mano, nell'ordine)
+# ------------------------------------------------------------------------------
+# 1. Su SOURCE: installare zrepl (oggi il comando non esiste).
+#
+# 2. Su BACKUP: creare la chiave dedicata per il trasporto ssh+stdinserver:
+#      mkdir -p /etc/zrepl/ssh && chmod 700 /etc/zrepl/ssh
+#      ssh-keygen -t ed25519 -N '' -f /etc/zrepl/ssh/source
+#
+# 3. Su BACKUP: creare il dataset padre della destinazione (non montato):
+#      zfs create -o mountpoint=none tank/SOURCE
+#
+# 4. Su SOURCE: aggiungere in /root/.ssh/authorized_keys la chiave pubblica
+#    /etc/zrepl/ssh/source.pub di BACKUP con questo prefisso, su una sola riga:
+#      command="zrepl stdinserver backup",restrict ssh-ed25519 AAAA... zrepl-backup
+#
+# 5. Su SOURCE: creare /etc/zrepl/zrepl.yml con il job "source" riportato in fondo
+#    a questo file (sezione CONFIGURAZIONE DI SOURCE).
+#
+# 6. Su entrambe le macchine: verificare la sintassi
+#      zrepl configcheck
+#
+# 7. Su entrambe le macchine: avviare il servizio (SOURCE per primo)
+#      systemctl enable --now zrepl
+#
+# 8. Su BACKUP: controllare l'avanzamento
+#      zrepl status
+#    Il primo trasferimento e' un full su WireGuard.
+#    Poi verificare:  zfs list -r -o name,mountpoint,canmount tank/SOURCE
+# ------------------------------------------------------------------------------
+
+global:
+  logging:
+    - type: syslog
+      level: info
+      format: human
+
+jobs:
+  - name: pull_source
+    type: pull
+    connect:
+      type: ssh+stdinserver
+      host: 198.51.100.1
+      user: root
+      port: 22
+      identity_file: /etc/zrepl/ssh/source
+    root_fs: "tank/SOURCE"
+    interval: 1h
+    recv:
+      placeholder:
+        encryption: inherit
+      properties:
+        inherit:
+          - mountpoint        # non importare i mountpoint di SOURCE (/home, /opt, /srv)
+        override:
+          canmount: "off"     # i filesystem ricevuti non vengono mai montati su BACKUP
+    pruning:
+      keep_sender:
+        - type: not_replicated
+        - type: regex          # non toccare gli snapshot non creati da zrepl
+          negate: true
+          regex: "^zrepl_.*"
+        - type: grid
+          grid: 1x1h(keep=all) | 24x1h | 14x1d
+          regex: "^zrepl_.*"
+      keep_receiver:
+        - type: regex
+          negate: true
+          regex: "^zrepl_.*"
+        - type: grid
+          grid: 1x1h(keep=all) | 24x1h | 30x1d | 12x30d
+          regex: "^zrepl_.*"
+
+# ------------------------------------------------------------------------------
+# CONFIGURAZIONE DI SOURCE  (/etc/zrepl/zrepl.yml su SOURCE, vedi passo 5)
+# ------------------------------------------------------------------------------
+# global:
+#   logging:
+#     - type: syslog
+#       level: info
+#       format: human
+#
+# jobs:
+#   - name: source_job
+#     type: source
+#     serve:
+#       type: stdinserver
+#       client_identity: backup
+#     filesystems:
+#       "source<": true
+#     snapshotting:
+#       type: periodic
+#       interval: 1h
+#       prefix: zrepl_
+#     send:
+#       compressed: true   # blocchi gia' compressi dal pool (non e' compressione dello stream)
